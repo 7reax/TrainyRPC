@@ -1,0 +1,11 @@
+name: trainy_rpc
+description: Shows your current check-in status from your Trainy check-ins in Discord.
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+dependencies:
+  ffi: ^2.2.0
+  http: ^1.7.0
+  mqtt_client: ^10.14.0
+  win32: ^6.4.0

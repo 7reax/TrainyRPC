@@ -1,0 +1,6 @@
+.dart_tool/
+build/
+.idea/
+.env
+tool/ice.json
+tool/generate_ice_sets.dart
