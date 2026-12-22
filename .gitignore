@@ -1,6 +1,4 @@
-.dart_tool/
 build/
+.kotlin/
 .idea/
-.env
-tool/ice.json
-tool/generate_ice_sets.dart
+.DS_Store

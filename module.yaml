@@ -1,0 +1,16 @@
+product: jvm/app
+
+repositories:
+  - mavenLocal
+  - https://europe-west3-maven.pkg.dev/mik-music/trainy-dependencies
+  - https://jitpack.io
+
+dependencies:
+  - app.trainy:mobile-client:1.16.49-SNAPSHOT
+  - ch.qos.logback:logback-classic:1.6.10
+
+settings:
+  kotlin:
+    serialization: enabled
+  jvm:
+    mainClass: TrainyRichPresenceKt
