@@ -79,7 +79,7 @@ suspend fun main() = coroutineScope {
                 if (active != null && newDetails != null) {
                     logger.info { "Found check-in: ${active.displayName} to ${active.destination.station.name}" }
                     positionJob = launch {
-                        watchPosition(registry, active.checkIn, newDetails)
+                        watchPosition(registry, newDetails)
                     }
                     ice = fetchIceDescription(registry, active.checkIn, newDetails)
                 }
@@ -130,7 +130,7 @@ fun activity(ride: FeedCheckIn, speed: Double?, ice: ICEDescription?): Activity 
         assets = series?.let {
             Assets(
                 largeImage = it,
-                largeText = "Series $it, Tz ${ice.tzn}",
+                largeText = if (ice.tzn.isEmpty()) "Series $it" else "Series $it, Tz ${ice.tzn}",
                 smallImage = "trainy",
                 smallText = "Checked in with Trainy",
             )
@@ -142,11 +142,15 @@ suspend fun fetchIceDescription(registry: BackendRegistry, checkIn: CheckIn, det
     val operator = registry.getBackend(checkIn.source) as? SuppliesCoachSequence
     val sequence = operator?.fetchCoachSequence(details, details.stops.first())
 
-    return sequence
-        ?.groups
-        ?.filterIsInstance<DBVehicleGroup>()
-        ?.firstNotNullOfOrNull { it.iceDescription }
+    val groups = sequence?.groups?.filterIsInstance<DBVehicleGroup>().orEmpty()
+
+    return groups.firstNotNullOfOrNull { it.iceDescription }
+        ?: iceL.takeIf { groups.any { g -> g.vehicles.any { it.kind.vehicleClass.startsWith("R89") } } }
 }
+
+val iceL = ICEDescription(name = "ICE L", vehicleClass = "105", tzn = "", maxSpeed = 230, variant = null)
+
+val highspeed = arrayOf("ICE", "IC")
 
 suspend fun findActiveCheckIn(client: MobileClient): FeedCheckIn? {
     val now = Clock.System.now()
@@ -155,6 +159,7 @@ suspend fun findActiveCheckIn(client: MobileClient): FeedCheckIn? {
         .asSequence()
         .flatMap { it.checkIns }
         .flatMap { it.checkIns }
+        .filter { it.displayName.substringBefore(" ") in highspeed }
         .firstOrNull {
             val start = it.departure.safeRealDeparture ?: it.departure.safeDeparture
             val end = it.destination.safeArrival ?: it.destination.safeDeparture
@@ -162,7 +167,7 @@ suspend fun findActiveCheckIn(client: MobileClient): FeedCheckIn? {
         }
 }
 
-suspend fun watchPosition(registry: BackendRegistry, checkIn: CheckIn, details: JourneyDetails) {
+suspend fun watchPosition(registry: BackendRegistry, details: JourneyDetails) {
     val ref = (details as? HasVehicleStatusReference)?.vehicleStatusReference
         ?: return logger.info { "No live position for this ride" }
     val operator = registry.getBackend(ref.dataSource) as? HasVehicleStatus
@@ -185,4 +190,5 @@ val JourneyStop.effectiveArrival: Instant?
     get() = realArrivalDate ?: safeArrival
 
 fun seriesAsset(vehicleClass: String): String? =
-    vehicleClass.take(3).takeIf { it.length == 3 && it.all(Char::isDigit) }
+    if ("Twindexx" in vehicleClass) "ic2"
+    else vehicleClass.take(3).takeIf { it.length == 3 && it.all(Char::isDigit) }
