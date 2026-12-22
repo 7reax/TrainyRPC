@@ -118,9 +118,13 @@ fun activity(ride: FeedCheckIn, speed: Double?, ice: ICEDescription?): Activity 
     val kmh = speed?.let { (it * 3.6).roundToInt() }
     val series = ice?.let { seriesAsset(it.vehicleClass) }
 
+    val nextStopText = "Next stop: ${nextStop?.station?.name ?: ride.destination.station.name}"
+    val delay = nextStop?.let { stop -> stop.realArrivalDate?.let { real -> stop.safeArrival?.let { real - it } } }
+        ?.inWholeMinutes?.takeIf { it != 0L }
+
     return Activity(
         name = ride.displayName,
-        details = "Next stop: ${nextStop?.station?.name ?: ride.destination.station.name}",
+        details = if (delay == null) nextStopText else "$nextStopText (${if (delay > 0) "+$delay" else "$delay"} min)",
         state = kmh?.let { if (ice != null) {
             "$it km/h (max ${ice.maxSpeed})"
         } else {
