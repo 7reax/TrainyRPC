@@ -9,7 +9,7 @@ COPY src src
 COPY resources resources
 
 RUN ./kotlin package -f executable-jar \
-    && unzip -q build/tasks/_trainy-rpc_executableJarJvm/trainy-rpc-jvm-executable.jar 'BOOT-INF/lib/*' -d /out
+    && unzip -q build/tasks/*_executableJarJvm/*-executable.jar 'BOOT-INF/lib/*' -d /out
 
 FROM eclipse-temurin:25-jre
 
