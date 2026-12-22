@@ -10,6 +10,7 @@ import app.trainy.types.data.VehicleLocation
 import app.trainy.types.data.VehicleStatusError
 import app.trainy.types.util.safeArrival
 import app.trainy.types.util.safeDeparture
+import app.trainy.types.util.safeRealArrival
 import app.trainy.types.util.safeRealDeparture
 import app.trainy.operator.client.HasVehicleStatus
 import app.trainy.operator.client.SuppliesCoachSequence
@@ -98,9 +99,10 @@ suspend fun main() = coroutineScope {
 }
 
 fun getNextStop(): JourneyStop? {
+    val now = Clock.System.now()
     return details?.stops
         ?.filter { (it as? Cancellable)?.canceled != true }
-        ?.firstOrNull { it.effectiveDeparture?.let { it > Clock.System.now() } == true }
+        ?.firstOrNull { (it.effectiveDeparture ?: it.effectiveArrival)?.let { it > now } == true }
 }
 
 suspend fun redraw(discord: Discord) {
@@ -115,12 +117,16 @@ suspend fun redraw(discord: Discord) {
 
 fun activity(ride: FeedCheckIn, speed: Double?, ice: ICEDescription?): Activity {
     val nextStop = getNextStop()
+    val stopped = nextStop?.effectiveArrival?.let { it <= Clock.System.now() } == true
     val kmh = speed?.let { (it * 3.6).roundToInt() }
     val series = ice?.let { seriesAsset(it.vehicleClass) }
 
-    val nextStopText = "Next stop: ${nextStop?.station?.name ?: ride.destination.station.name}"
-    val delay = nextStop?.let { stop -> stop.realArrivalDate?.let { real -> stop.safeArrival?.let { real - it } } }
-        ?.inWholeMinutes?.takeIf { it != 0L }
+    val station = nextStop?.station?.name ?: ride.destination.station.name
+    val nextStopText = if (stopped) "Stopped at $station" else "Next stop: $station"
+    val delay = nextStop?.let { stop ->
+        if (stopped) stop.realDepartureDate?.let { real -> stop.safeDeparture?.let { real - it } }
+        else stop.realArrivalDate?.let { real -> stop.safeArrival?.let { real - it } }
+    }?.inWholeMinutes?.takeIf { it != 0L }
 
     return Activity(
         name = ride.displayName,
@@ -130,7 +136,7 @@ fun activity(ride: FeedCheckIn, speed: Double?, ice: ICEDescription?): Activity 
         } else {
             "$it km/h"
         } },
-        timestamps = nextStop?.effectiveArrival?.let { Timestamps(end = it.toEpochMilliseconds().toString()) },
+        timestamps = (if (stopped) nextStop.effectiveDeparture else nextStop?.effectiveArrival)?.let { Timestamps(end = it.toEpochMilliseconds().toString()) },
         assets = series?.let {
             Assets(
                 largeImage = it,
@@ -166,7 +172,7 @@ suspend fun findActiveCheckIn(client: MobileClient): FeedCheckIn? {
         .filter { it.displayName.substringBefore(" ") in highspeed }
         .firstOrNull {
             val start = it.departure.safeRealDeparture ?: it.departure.safeDeparture
-            val end = it.destination.safeArrival ?: it.destination.safeDeparture
+            val end = it.destination.safeRealArrival ?: it.destination.safeArrival ?: it.destination.safeDeparture
             start != null && end != null && start < now && end > now
         }
 }
